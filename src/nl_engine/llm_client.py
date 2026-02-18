@@ -40,54 +40,14 @@ class LLMClient:
             user_question: User's natural language question
 
         Returns:
-            Dict with intent, params, and confidence
+            Dict with sql, params, and explanation
 
         Raises:
             NLProcessingError: If LLM call fails
         """
-        from src.nl_engine.prompts import SYSTEM_PROMPT
+        from src.nl_engine.prompts import LLM_SQL_PROMPT
 
-        prompt = f"{SYSTEM_PROMPT} {user_question}"
-        return await self._call_llm(prompt)
-
-    async def extract_params_with_prompt(
-        self,
-        prompt: str,
-        response_format: str = "json",
-    ) -> dict[str, Any]:
-        """
-        Extract parameters using custom prompt.
-
-        Args:
-            prompt: Full prompt to send to LLM
-            response_format: Expected format ("json" or "text")
-
-        Returns:
-            Dict with extracted parameters
-
-        Raises:
-            NLProcessingError: If LLM call fails
-        """
-        return await self._call_llm(prompt, response_format)
-
-    async def _call_llm(
-        self,
-        prompt: str,
-        response_format: str = "json",
-    ) -> dict[str, Any]:
-        """
-        Internal LLM call method with retry logic.
-
-        Args:
-            prompt: Prompt to send
-            response_format: Expected format
-
-        Returns:
-            Parsed response
-
-        Raises:
-            NLProcessingError: If call fails
-        """
+        prompt = f"{LLM_SQL_PROMPT} {user_question}"
 
         for attempt in range(self.max_retries):
             try:
@@ -130,18 +90,17 @@ class LLMClient:
 
                 result = json.loads(content)
 
-                # Validate required fields based on response type
-                if response_format == "json" and "intent" not in result and "sql" not in result:
+                # Validate required fields (sql is required for SQL generation)
+                if "sql" not in result:
                     raise NLProcessingError(
-                        "LLM response missing required fields",
+                        "LLM response missing 'sql' field",
                         code="LLM_INVALID_RESPONSE",
                     )
 
                 logger.info(
                     "llm_extraction_success",
-                    intent=result.get("intent"),
                     sql=result.get("sql"),
-                    confidence=result.get("confidence", 0),
+                    params_count=len(result.get("params", [])),
                 )
 
                 return result
