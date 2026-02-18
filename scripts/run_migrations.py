@@ -1,6 +1,7 @@
 """Run database migrations using Alembic."""
 
 import asyncio
+import os
 import sys
 
 import alembic.config
@@ -13,8 +14,18 @@ def main() -> int:
     """Run Alembic migrations."""
     logger.info("running_migrations")
 
-    # Run alembic upgrade head
-    alembic_args = ["--raiseerr", "upgrade", "head"]
+    # Get DATABASE_URL from environment
+    database_url = os.environ.get("DATABASE_URL")
+    if not database_url:
+        logger.error("DATABASE_URL not set in environment")
+        return 1
+
+    # Run alembic upgrade head with explicit URL
+    alembic_args = [
+        "--raiseerr",
+        "-x", f"url={database_url}",
+        "upgrade", "head",
+    ]
 
     try:
         alembic.config.main(argv=alembic_args)
