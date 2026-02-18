@@ -58,5 +58,5 @@ Q: "Видео креатора aca1061a9d324ecf8c3fa2bb32d7be63 с 1 по 5 н�
 Q: "Видео с больше чем 100000 просмотров" → {"intent": "count_videos_by_views", "params": {"views_threshold": 100000}, "confidence": 0.95}
 Q: "Сколько разных видео получали просмотры 27 ноября" → {"intent": "count_distinct_active", "params": {"metric": "views", "date": "2025-11-27"}, "confidence": 0.93}
 
-Вопрос пользователя: "{user_question}"
+Вопрос пользователя: 
 """
