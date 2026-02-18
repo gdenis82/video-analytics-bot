@@ -69,8 +69,24 @@ class LLMClient:
                         code="LLM_EMPTY_RESPONSE",
                     )
 
+                # Clean markdown formatting if present
+                content = content.strip()
+                if content.startswith("```json"):
+                    content = content[7:]
+                if content.startswith("```"):
+                    content = content[3:]
+                if content.endswith("```"):
+                    content = content[:-3]
+                content = content.strip()
+
+                # Remove surrounding quotes if present (some APIs return quoted JSON)
+                if content.startswith('"') and content.endswith('"'):
+                    content = content[1:-1]
+
                 # Parse JSON response
                 import json
+
+                logger.debug("llm_raw_response", content=content[:200])
 
                 result = json.loads(content)
 
