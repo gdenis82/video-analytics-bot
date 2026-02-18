@@ -1,10 +1,10 @@
-"""Tests for natural language parser with LLM."""
+"""Tests for LLM-based SQL generation."""
 
 import pytest
 from datetime import date
 from unittest.mock import AsyncMock
 
-from src.nl_engine.parser import parse_query, QueryParams
+from src.nl_engine.llm_sql import generate_sql_query
 from src.core.exceptions import NLProcessingError
 
 
@@ -16,117 +16,84 @@ def mock_llm_client():
 
 
 @pytest.mark.anyio
-async def test_count_videos_total(mock_llm_client):
+async def test_generate_count_all_videos(mock_llm_client):
     """Test: 'Сколько всего видео есть в системе?'"""
     mock_llm_client.extract_params = AsyncMock(return_value={
-        "intent": "count_videos_total",
-        "params": {},
-        "confidence": 1.0,
+        "sql": "SELECT COUNT(*) FROM videos",
+        "params": [],
+        "explanation": "Total video count",
     })
 
     text = "Сколько всего видео есть в системе?"
-    result = await parse_query(text, mock_llm_client)
+    result = await generate_sql_query(text, mock_llm_client)
 
-    assert result.intent == "count_videos_total"
-    assert result.confidence == 1.0
+    assert "COUNT" in result.sql.upper()
+    assert "videos" in result.sql.lower()
+    assert result.params == []
 
 
 @pytest.mark.anyio
-async def test_count_videos_by_creator_date(mock_llm_client):
-    """Test: 'Сколько видео у креатора с id ... вышло с 1 ноября 2025 по 5 ноября 2025?'"""
+async def test_generate_count_by_creator(mock_llm_client):
+    """Test: 'Сколько видео у креатора с id ...?'"""
     mock_llm_client.extract_params = AsyncMock(return_value={
-        "intent": "count_videos_by_creator_date",
-        "params": {
-            "creator_id": "aca1061a9d324ecf8c3fa2bb32d7be63",
-            "date_from": "2025-11-01",
-            "date_to": "2025-11-05",
-        },
-        "confidence": 0.95,
+        "sql": "SELECT COUNT(*) FROM videos WHERE creator_id = $1",
+        "params": ["aca1061a9d324ecf8c3fa2bb32d7be63"],
+        "explanation": "Count videos by creator",
     })
 
-    text = (
-        "Сколько видео у креатора с id aca1061a9d324ecf8c3fa2bb32d7be63 "
-        "вышло с 1 ноября 2025 по 5 ноября 2025 включительно?"
-    )
-    result = await parse_query(text, mock_llm_client)
+    text = "Сколько видео у креатора с id aca1061a9d324ecf8c3fa2bb32d7be63?"
+    result = await generate_sql_query(text, mock_llm_client)
 
-    assert result.intent == "count_videos_by_creator_date"
-    assert result.creator_id == "aca1061a9d324ecf8c3fa2bb32d7be63"
-    assert result.date_from == date(2025, 11, 1)
-    assert result.date_to == date(2025, 11, 5)
+    assert "creator_id" in result.sql
+    assert len(result.params) == 1
 
 
 @pytest.mark.anyio
-async def test_count_videos_by_views(mock_llm_client):
+async def test_generate_count_by_views(mock_llm_client):
     """Test: 'Сколько видео набрало больше 100 000 просмотров?'"""
     mock_llm_client.extract_params = AsyncMock(return_value={
-        "intent": "count_videos_by_views",
-        "params": {
-            "views_threshold": 100000,
-        },
-        "confidence": 0.92,
+        "sql": "SELECT COUNT(*) FROM videos WHERE views_count > $1",
+        "params": [100000],
+        "explanation": "Videos with views > 100000",
     })
 
     text = "Сколько видео набрало больше 100 000 просмотров за всё время?"
-    result = await parse_query(text, mock_llm_client)
+    result = await generate_sql_query(text, mock_llm_client)
 
-    assert result.intent == "count_videos_by_views"
-    assert result.views_threshold == 100000
+    assert "views_count" in result.sql
+    assert result.params == [100000]
 
 
 @pytest.mark.anyio
-async def test_sum_delta_by_date(mock_llm_client):
+async def test_generate_sum_delta_by_date(mock_llm_client):
     """Test: 'На сколько просмотров в сумме выросли все видео 28 ноября 2025?'"""
     mock_llm_client.extract_params = AsyncMock(return_value={
-        "intent": "sum_delta_by_date",
-        "params": {
-            "metric": "views",
-            "date": "2025-11-28",
-        },
-        "confidence": 0.90,
+        "sql": "SELECT COALESCE(SUM(delta_views_count), 0) FROM video_snapshots WHERE CAST(created_at AS DATE) = $1",
+        "params": ["2025-11-28"],
+        "explanation": "Sum delta views for date",
     })
 
     text = "На сколько просмотров в сумме выросли все видео 28 ноября 2025?"
-    result = await parse_query(text, mock_llm_client)
+    result = await generate_sql_query(text, mock_llm_client)
 
-    assert result.intent == "sum_delta_by_date"
-    assert result.metric == "views"
-    assert result.date == date(2025, 11, 28)
+    assert "SUM" in result.sql.upper()
+    assert "delta_views_count" in result.sql
 
 
 @pytest.mark.anyio
-async def test_count_distinct_active(mock_llm_client):
+async def test_generate_count_distinct_active(mock_llm_client):
     """Test: 'Сколько разных видео получали новые просмотры 27 ноября 2025?'"""
     mock_llm_client.extract_params = AsyncMock(return_value={
-        "intent": "count_distinct_active",
-        "params": {
-            "metric": "views",
-            "date": "2025-11-27",
-        },
-        "confidence": 0.88,
+        "sql": "SELECT COUNT(DISTINCT video_id) FROM video_snapshots WHERE CAST(created_at AS DATE) = $1 AND delta_views_count > 0",
+        "params": ["2025-11-27"],
+        "explanation": "Distinct active videos",
     })
 
     text = "Сколько разных видео получали новые просмотры 27 ноября 2025?"
-    result = await parse_query(text, mock_llm_client)
+    result = await generate_sql_query(text, mock_llm_client)
 
-    assert result.intent == "count_distinct_active"
-    assert result.metric == "views"
-    assert result.date == date(2025, 11, 27)
-
-
-@pytest.mark.anyio
-async def test_unknown_intent(mock_llm_client):
-    """Test: Unknown query."""
-    mock_llm_client.extract_params = AsyncMock(return_value={
-        "intent": "unknown",
-        "reason": "Не распознан интент",
-        "confidence": 0.3,
-    })
-
-    text = "Какая погода на улице?"
-    result = await parse_query(text, mock_llm_client)
-
-    assert result.intent == "unknown"
+    assert "DISTINCT" in result.sql.upper()
+    assert "video_id" in result.sql
 
 
 @pytest.mark.anyio
@@ -135,7 +102,7 @@ async def test_no_llm_client():
     text = "Сколько всего видео?"
 
     with pytest.raises(NLProcessingError) as exc_info:
-        await parse_query(text, llm_client=None)
+        await generate_sql_query(text, llm_client=None)
 
     assert exc_info.value.code == "LLM_NOT_AVAILABLE"
 
@@ -148,6 +115,6 @@ async def test_llm_error(mock_llm_client):
     text = "Сколько всего видео?"
 
     with pytest.raises(NLProcessingError) as exc_info:
-        await parse_query(text, mock_llm_client)
+        await generate_sql_query(text, mock_llm_client)
 
-    assert exc_info.value.code == "NL_PARSE_FAILED"
+    assert exc_info.value.code == "LLM_SQL_GENERATION_FAILED"
