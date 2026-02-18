@@ -105,7 +105,11 @@ async def execute_intent(params, repository: VideoRepository) -> int:
                 "Missing views_threshold for count_videos_by_views",
                 code="NL_MISSING_PARAMS",
             )
-        return await repository.count_videos_by_views_threshold(params.views_threshold)
+        # date опционален — если указан, считаем на конкретную дату
+        return await repository.count_videos_by_views_threshold(
+            params.views_threshold,
+            params.date,
+        )
 
     elif intent == "sum_delta_by_date":
         # date опционален, может быть запрошен период через date_from/date_to
