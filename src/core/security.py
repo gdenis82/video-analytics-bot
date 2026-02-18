@@ -2,19 +2,27 @@
 
 import re
 
-# Запрещённые SQL паттерны
+# Запрещённые SQL паттерны (полный список опасных операций)
 FORBIDDEN_SQL_PATTERNS = [
-    r";\s*DROP\s+",
-    r";\s*DELETE\s+",
-    r";\s*UPDATE\s+(?!set\s+timezone)",  # Разрешить SET TIMEZONE
-    r";\s*INSERT\s+",
-    r";\s*ALTER\s+",
-    r";\s*CREATE\s+",
-    r";\s*TRUNCATE\s+",
-    r"--",
-    r"/\*.*\*/",
+    r"\bINSERT\b",
+    r"\bUPDATE\b",
+    r"\bDELETE\b",
+    r"\bDROP\b",
+    r"\bALTER\b",
+    r"\bCREATE\b",
+    r"\bTRUNCATE\b",
+    r"\bREPLACE\b",
+    r"\bMERGE\b",
+    r"--",  # SQL комментарий
+    r"/\*.*\*/",  # Многострочный комментарий
     r"\bEXEC\s*\(",
     r"\bEXECUTE\s+",
+    r"\bDO\s+",  # PostgreSQL DO
+    r"\bCOPY\b",  # PostgreSQL COPY
+    r"\bVACUUM\b",
+    r"\bANALYZE\b",
+    r"\bREFRESH\b",  # REFRESH MATERIALIZED VIEW
+    r";\s*SELECT",  # Второй SELECT после точки с запятой
 ]
 
 
@@ -22,16 +30,26 @@ def validate_sql_query(query: str) -> bool:
     """
     Проверка SQL запроса на запрещённые паттерны.
 
+    Разрешены ТОЛЬКО SELECT запросы.
+
     Args:
         query: SQL query string
 
     Returns:
         True если запрос безопасен, False если обнаружены подозрительные паттерны
     """
-    query_upper = query.upper()
+    query_stripped = query.strip()
+    query_upper = query_stripped.upper()
+
+    # Проверка: запрос должен начинаться с SELECT
+    if not query_upper.startswith("SELECT"):
+        return False
+
+    # Проверка на запрещённые паттерны
     for pattern in FORBIDDEN_SQL_PATTERNS:
         if re.search(pattern, query_upper, re.IGNORECASE):
             return False
+
     return True
 
 
