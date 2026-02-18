@@ -99,7 +99,7 @@ class LLMClient:
                 # Parse JSON response
                 import json
 
-                logger.debug("llm_raw_response", content=content[:200])
+                logger.debug("llm_raw_response", content=content)
 
                 result = json.loads(content)
 
