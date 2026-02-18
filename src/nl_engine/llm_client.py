@@ -47,7 +47,7 @@ class LLMClient:
         """
         from src.nl_engine.prompts import SYSTEM_PROMPT
 
-        prompt = SYSTEM_PROMPT.format(user_question=user_question)
+        prompt = f"{SYSTEM_PROMPT} {user_question}"
 
         for attempt in range(self.max_retries):
             try:
