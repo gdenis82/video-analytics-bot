@@ -37,12 +37,12 @@ MONTHS = {
 
 # Паттерны для дат
 DATE_PATTERNS = [
+    # "2025-11-28" (ISO) - must be first to avoid conflicts
+    (r"(?P<year>\d{4})-(?P<month>\d{2})-(?P<day>\d{2})", "%Y %m %d"),
     # "28 ноября 2025"
     (r"(?P<day>\d{1,2})\s+(?P<month>\w+)\s+(?P<year>\d{4})", "%d %m %Y"),
     # "1 ноября" (текущий год)
     (r"(?P<day>\d{1,2})\s+(?P<month>\w+)(?!\s+\d{4})", "%d %m"),
-    # "2025-11-28" (ISO)
-    (r"(?P<year>\d{4})-(?P<month>\d{2})-(?P<day>\d{2})", "%Y %m %d"),
 ]
 
 
