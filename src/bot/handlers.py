@@ -87,11 +87,12 @@ async def execute_intent(params, repository: VideoRepository) -> int:
         return await repository.count_all_videos()
 
     elif intent == "count_videos_by_creator_date":
-        if not params.creator_id or not params.date_from or not params.date_to:
+        if not params.creator_id:
             raise NLProcessingError(
-                "Missing required parameters for count_videos_by_creator_date",
+                "Missing required creator_id for count_videos_by_creator_date",
                 code="NL_MISSING_PARAMS",
             )
+        # date_from и date_to опциональны — если не указаны, считаем без фильтра по дате
         return await repository.count_videos_by_creator_date(
             params.creator_id,
             params.date_from,
@@ -107,20 +108,22 @@ async def execute_intent(params, repository: VideoRepository) -> int:
         return await repository.count_videos_by_views_threshold(params.views_threshold)
 
     elif intent == "sum_delta_by_date":
-        if not params.date:
-            raise NLProcessingError(
-                "Missing date for sum_delta_by_date",
-                code="NL_MISSING_PARAMS",
-            )
-        return await repository.sum_delta_by_date(params.date, params.metric)
+        # date опционален, может быть запрошен период через date_from/date_to
+        return await repository.sum_delta_by_date(
+            params.date,
+            params.metric,
+            params.date_from,
+            params.date_to,
+        )
 
     elif intent == "count_distinct_active":
-        if not params.date:
-            raise NLProcessingError(
-                "Missing date for count_distinct_active",
-                code="NL_MISSING_PARAMS",
-            )
-        return await repository.count_distinct_active_videos(params.date, params.metric)
+        # date опционален, может быть запрошен период через date_from/date_to
+        return await repository.count_distinct_active_videos(
+            params.date,
+            params.metric,
+            params.date_from,
+            params.date_to,
+        )
 
     else:
         raise NLProcessingError(
