@@ -15,6 +15,7 @@ dependencies = [
     "structlog>=23.2.0",
     "tqdm>=4.66.0",
     "psycopg2-binary>=2.9.9",
+    "pytest>=9.0.2",
 ]
 
 [project.optional-dependencies]
@@ -59,6 +60,5 @@ warn_unused_ignores = true
 disallow_untyped_defs = true
 
 [tool.pytest.ini_options]
-asyncio_mode = "auto"
 testpaths = ["tests"]
 python_files = ["test_*.py"]
