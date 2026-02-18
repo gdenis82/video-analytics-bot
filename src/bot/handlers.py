@@ -8,9 +8,13 @@ from config.settings import Settings
 from src.core.exceptions import BotError, NLProcessingError
 from src.db.repository import VideoRepository
 from src.nl_engine.llm_client import LLMClient
+from src.nl_engine.llm_sql import generate_sql_query
 from src.nl_engine.parser import parse_query
 
 logger = structlog.get_logger()
+
+# Префикс для активации LLM SQL режима
+LLM_SQL_PREFIX = "--llm-sql"
 
 
 def create_router() -> Router:
@@ -42,12 +46,14 @@ async def handle_message(
     )
 
     try:
-        # Parse natural language query using LLM
-        params = await parse_query(text, llm_client)
-        log.info("query_parsed", intent=params.intent, confidence=params.confidence)
-
-        # Execute query based on intent
-        result = await execute_intent(params, repository)
+        # Check if LLM SQL mode is requested
+        if text.strip().startswith(LLM_SQL_PREFIX):
+            # LLM SQL mode - generate and execute SQL
+            query_text = text[len(LLM_SQL_PREFIX):].strip()
+            result = await handle_llm_sql_mode(query_text, llm_client, repository)
+        else:
+            # Standard mode - parse intent and execute
+            result = await handle_standard_mode(text, llm_client, repository)
 
         # Send response (single number)
         response = str(result)
@@ -56,7 +62,7 @@ async def handle_message(
 
     except NLProcessingError as e:
         log.warning("nl_processing_error", code=e.code, message=e.message)
-        await message.answer("Не понял вопрос. Попробуйте перефразировать.")
+        await message.answer(f"Ошибка: {e.message}")
 
     except BotError as e:
         log.error("bot_error", code=e.code, message=e.message)
@@ -65,6 +71,68 @@ async def handle_message(
     except Exception as e:
         log.exception("unexpected_error", error=str(e))
         await message.answer("Произошла ошибка. Мы уже работаем над этим.")
+
+
+async def handle_standard_mode(
+    text: str,
+    llm_client: LLMClient,
+    repository: VideoRepository,
+) -> int:
+    """
+    Handle standard mode (intent-based parsing).
+
+    Args:
+        text: User's question
+        llm_client: LLM client
+        repository: Database repository
+
+    Returns:
+        Query result as integer
+    """
+    params = await parse_query(text, llm_client)
+    logger.info("query_parsed", intent=params.intent, confidence=params.confidence)
+    return await execute_intent(params, repository)
+
+
+async def handle_llm_sql_mode(
+    query_text: str,
+    llm_client: LLMClient,
+    repository: VideoRepository,
+) -> int:
+    """
+    Handle LLM SQL mode (direct SQL generation).
+
+    Args:
+        query_text: User's question (without prefix)
+        llm_client: LLM client
+        repository: Database repository
+
+    Returns:
+        Query result as integer
+
+    Raises:
+        NLProcessingError: If SQL generation or execution fails
+    """
+    # Generate SQL query using LLM
+    sql_query = await generate_sql_query(query_text, llm_client)
+
+    logger.info(
+        "llm_sql_mode_executing",
+        sql=sql_query.sql[:200],
+        params=sql_query.params,
+        explanation=sql_query.explanation[:100],
+    )
+
+    # Execute generated SQL
+    result = await repository.execute_custom_query(
+        sql_query.sql,
+        *sql_query.params,
+    )
+
+    if result is None:
+        result = 0
+
+    return int(result)
 
 
 async def execute_intent(params, repository: VideoRepository) -> int:
