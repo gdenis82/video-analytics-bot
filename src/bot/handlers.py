@@ -199,12 +199,12 @@ async def handle_llm_sql_mode(
         for i, param in enumerate(converted_params, start=1):
             placeholder = f"${i}"
             if isinstance(param, datetime):
-                # Format datetime for PostgreSQL TIMESTAMPTZ
-                # Check if placeholder already has ::timestamptz suffix
+                # Format datetime for PostgreSQL TIMESTAMP (without timezone)
+                # Use ::timestamp to avoid timezone conversion
                 if f"${i}::timestamptz" in final_sql:
-                    final_sql = final_sql.replace(f"${i}::timestamptz", f"'{param.strftime('%Y-%m-%d %H:%M:%S')}'::timestamptz")
+                    final_sql = final_sql.replace(f"${i}::timestamptz", f"'{param.strftime('%Y-%m-%d %H:%M:%S')}'::timestamp")
                 else:
-                    final_sql = final_sql.replace(placeholder, f"'{param.strftime('%Y-%m-%d %H:%M:%S')}'::timestamptz")
+                    final_sql = final_sql.replace(placeholder, f"'{param.strftime('%Y-%m-%d %H:%M:%S')}'::timestamp")
             elif isinstance(param, date):
                 final_sql = final_sql.replace(placeholder, f"'{param.isoformat()}'")
             elif isinstance(param, str):
