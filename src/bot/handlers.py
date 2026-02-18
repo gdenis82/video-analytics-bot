@@ -1,6 +1,6 @@
 """Telegram bot message handlers."""
 
-from datetime import date
+from datetime import date, datetime
 
 from aiogram import F, Router
 from aiogram.filters import Command, CommandStart
@@ -153,18 +153,21 @@ async def handle_llm_sql_mode(
 
     logger.info(
         "llm_sql_mode_executing",
-        sql=sql_query.sql[:200],
+        sql=sql_query.sql,
         params=sql_query.params,
         explanation=sql_query.explanation[:100],
     )
 
-    # Convert string dates to date objects for asyncpg
+    # Convert string dates to date/datetime objects for asyncpg
     converted_params = []
     for param in sql_query.params:
         if isinstance(param, str):
-            # Try to parse as date (YYYY-MM-DD format)
+            # Try to parse as datetime (YYYY-MM-DD HH:MM:SS format)
             try:
-                if len(param) == 10 and param[4] == '-' and param[7] == '-':
+                if len(param) == 19 and param[4] == '-' and param[7] == '-' and param[10] == ' ' and param[13] == ':':
+                    # Looks like a datetime string
+                    converted_params.append(datetime.fromisoformat(param))
+                elif len(param) == 10 and param[4] == '-' and param[7] == '-':
                     # Looks like a date string
                     converted_params.append(date.fromisoformat(param))
                 else:
@@ -178,7 +181,7 @@ async def handle_llm_sql_mode(
                         # Keep as string (e.g., UUID)
                         converted_params.append(param)
             except ValueError:
-                # Not a valid date, keep as string
+                # Not a valid date/datetime, keep as string
                 converted_params.append(param)
         elif isinstance(param, float):
             # LLM sometimes returns floats for integers
@@ -188,6 +191,22 @@ async def handle_llm_sql_mode(
 
     # Execute generated SQL
     async with repository.pool.acquire() as conn:
+        # Log final SQL with parameters
+        final_sql = sql_query.sql
+        for i, param in enumerate(converted_params, start=1):
+            placeholder = f"${i}"
+            if isinstance(param, (date, datetime)):
+                final_sql = final_sql.replace(placeholder, f"'{param.isoformat()}'")
+            elif isinstance(param, str):
+                # UUID or other string
+                final_sql = final_sql.replace(placeholder, f"'{param}'")
+            elif isinstance(param, (int, float)):
+                final_sql = final_sql.replace(placeholder, str(param))
+            else:
+                final_sql = final_sql.replace(placeholder, f"'{param}'")
+        
+        logger.info("sql_executing", final_sql=final_sql)
+        
         try:
             # Try to fetch single value first (for COUNT, SUM, AVG etc.)
             result = await conn.fetchval(sql_query.sql, *converted_params)
