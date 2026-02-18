@@ -38,8 +38,6 @@ async def generate_sql_query(
     Raises:
         NLProcessingError: If generation fails or SQL is unsafe
     """
-    from src.nl_engine.prompts import LLM_SQL_PROMPT
-
     if not llm_client:
         raise NLProcessingError(
             "LLM client required for SQL generation",
@@ -47,14 +45,8 @@ async def generate_sql_query(
         )
 
     try:
-        # Build prompt with user question
-        prompt = f"{LLM_SQL_PROMPT}\n{text}"
-
         # Call LLM to generate SQL
-        llm_result = await llm_client.extract_params_with_prompt(
-            prompt,
-            response_format="json",
-        )
+        llm_result = await llm_client.extract_params(text)
 
         logger.info("llm_sql_raw_result", result=llm_result)
 
