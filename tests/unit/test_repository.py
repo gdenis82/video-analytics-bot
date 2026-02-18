@@ -53,7 +53,7 @@ async def test_count_videos_by_creator_date(mock_pool, mock_connection):
 
 @pytest.mark.anyio
 async def test_count_videos_by_views_threshold(mock_pool, mock_connection):
-    """Test count_videos_by_views_threshold method."""
+    """Test count_videos_by_views_threshold method without date."""
     mock_pool.acquire.return_value.__aenter__.return_value = mock_connection
 
     repo = VideoRepository(mock_pool)
@@ -68,13 +68,29 @@ async def test_count_videos_by_views_threshold(mock_pool, mock_connection):
 
 @pytest.mark.anyio
 async def test_count_videos_by_views_threshold_with_date(mock_pool, mock_connection):
-    """Test count_videos_by_views_threshold method with date."""
+    """Test count_videos_by_views_threshold method with single date."""
     mock_pool.acquire.return_value.__aenter__.return_value = mock_connection
 
     repo = VideoRepository(mock_pool)
     result = await repo.count_videos_by_views_threshold(
         threshold=100000,
         target_date=date(2025, 11, 26),
+    )
+
+    assert result == 42
+    assert mock_connection.fetchval.called
+
+
+@pytest.mark.anyio
+async def test_count_videos_by_views_threshold_with_date_range(mock_pool, mock_connection):
+    """Test count_videos_by_views_threshold method with date range."""
+    mock_pool.acquire.return_value.__aenter__.return_value = mock_connection
+
+    repo = VideoRepository(mock_pool)
+    result = await repo.count_videos_by_views_threshold(
+        threshold=100000,
+        date_from=date(2025, 11, 1),
+        date_to=date(2025, 11, 26),
     )
 
     assert result == 42
