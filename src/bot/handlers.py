@@ -24,7 +24,7 @@ async def handle_message(
     message: Message,
     settings: Settings,
     repository: VideoRepository,
-    llm_client: LLMClient | None = None,
+    llm_client: LLMClient,
 ) -> None:
     """
     Handle incoming text message.
@@ -33,7 +33,7 @@ async def handle_message(
         message: Telegram message
         settings: Application settings
         repository: Database repository
-        llm_client: Optional LLM client for fallback
+        llm_client: LLM client for parsing
     """
     text = message.text or ""
     log = logger.bind(
@@ -42,7 +42,7 @@ async def handle_message(
     )
 
     try:
-        # Parse natural language query
+        # Parse natural language query using LLM
         params = await parse_query(text, llm_client)
         log.info("query_parsed", intent=params.intent, confidence=params.confidence)
 
