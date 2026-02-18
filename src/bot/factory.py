@@ -29,7 +29,7 @@ def create_bot(settings: Settings) -> tuple[Bot, Dispatcher]:
 
     dp = Dispatcher()
 
-    logger.info("bot_created", bot_username=bot.username)
+    logger.info("bot_created")
 
     return bot, dp
 
