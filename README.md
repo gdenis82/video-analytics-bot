@@ -16,7 +16,7 @@ cp .env.example .env
 TELEGRAM_BOT_TOKEN=your_bot_token_from_botfather
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/video_analytics
 OPENAI_API_KEY=sk-...  # обязательно для работы LLM
-LLM_MODEL=gpt-4o-mini
+LLM_MODEL=gpt-4o-mini 
 LOG_LEVEL=info
 ```
 
@@ -276,17 +276,17 @@ jobs:
 
 ## 🛠 Технологии
 
-| Компонент | Технология | Версия |
-|-----------|------------|--------|
-| Язык | Python | 3.12+ |
-| Telegram Bot | aiogram | v3 |
-| База данных | PostgreSQL | 15+ |
-| Async DB Driver | asyncpg | 0.29+ |
-| LLM | OpenAI API | gpt-4o-mini |
-| Валидация | Pydantic | v2 |
-| Миграции | Alembic | 1.13+ |
-| Логирование | structlog | человекочитаемый формат |
-| Контейнеризация | Docker | — |
+| Компонент | Технология | Версия             |
+|-----------|------------|--------------------|
+| Язык | Python | 3.12+              |
+| Telegram Bot | aiogram | v3                 |
+| База данных | PostgreSQL | 15+                |
+| Async DB Driver | asyncpg | 0.29+              |
+| LLM | OpenAI API | gpt-3.5-turbo        |
+| Валидация | Pydantic | v2                 |
+| Миграции | Alembic | 1.13+              |
+| Логирование | structlog | читабельный формат |
+| Контейнеризация | Docker | —                  |
 
 ## 📊 Логирование
 
