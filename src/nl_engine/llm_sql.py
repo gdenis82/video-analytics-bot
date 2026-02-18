@@ -75,7 +75,7 @@ async def generate_sql_query(
 
         # Validate SQL safety
         if not validate_sql_query(sql):
-            logger.error("llm_sql_unsafe", sql=sql[:200])
+            logger.error("llm_sql_unsafe", sql=sql)
             raise NLProcessingError(
                 "Generated unsafe SQL query",
                 code="LLM_SQL_UNSAFE",
@@ -84,7 +84,7 @@ async def generate_sql_query(
         # Additional validation: only SELECT allowed
         sql_upper = sql.strip().upper()
         if not sql_upper.startswith("SELECT"):
-            logger.error("llm_sql_not_select", sql=sql[:200])
+            logger.error("llm_sql_not_select", sql=sql)
             raise NLProcessingError(
                 "Only SELECT queries are allowed",
                 code="LLM_SQL_NOT_SELECT",
@@ -92,7 +92,7 @@ async def generate_sql_query(
 
         logger.info(
             "llm_sql_generated",
-            sql=sql[:200],
+            sql=sql,
             params_count=len(params),
             explanation=explanation[:100],
         )
