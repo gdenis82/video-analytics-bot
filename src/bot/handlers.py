@@ -165,8 +165,11 @@ async def handle_llm_sql_mode(
             # Try to parse as datetime (YYYY-MM-DD HH:MM:SS format)
             try:
                 if len(param) == 19 and param[4] == '-' and param[7] == '-' and param[10] == ' ' and param[13] == ':':
-                    # Looks like a datetime string
-                    converted_params.append(datetime.fromisoformat(param))
+                    # Looks like a datetime string - use naive datetime (no timezone)
+                    # This allows PostgreSQL to interpret it in the session's timezone
+                    dt = datetime.fromisoformat(param.replace('T', ' '))
+                    # Don't set timezone - let PostgreSQL handle it
+                    converted_params.append(dt)
                 elif len(param) == 10 and param[4] == '-' and param[7] == '-':
                     # Looks like a date string
                     converted_params.append(date.fromisoformat(param))
@@ -195,7 +198,14 @@ async def handle_llm_sql_mode(
         final_sql = sql_query.sql
         for i, param in enumerate(converted_params, start=1):
             placeholder = f"${i}"
-            if isinstance(param, (date, datetime)):
+            if isinstance(param, datetime):
+                # Format datetime for PostgreSQL TIMESTAMPTZ
+                # Check if placeholder already has ::timestamptz suffix
+                if f"${i}::timestamptz" in final_sql:
+                    final_sql = final_sql.replace(f"${i}::timestamptz", f"'{param.strftime('%Y-%m-%d %H:%M:%S')}'::timestamptz")
+                else:
+                    final_sql = final_sql.replace(placeholder, f"'{param.strftime('%Y-%m-%d %H:%M:%S')}'::timestamptz")
+            elif isinstance(param, date):
                 final_sql = final_sql.replace(placeholder, f"'{param.isoformat()}'")
             elif isinstance(param, str):
                 # UUID or other string
