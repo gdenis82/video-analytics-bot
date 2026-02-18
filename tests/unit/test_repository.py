@@ -23,7 +23,7 @@ def mock_connection() -> AsyncMock:
     return conn
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_count_all_videos(mock_pool, mock_connection):
     """Test count_all_videos method."""
     mock_pool.acquire.return_value.__aenter__.return_value = mock_connection
@@ -35,7 +35,7 @@ async def test_count_all_videos(mock_pool, mock_connection):
     mock_connection.fetchval.assert_called_once_with("SELECT COUNT(*) FROM videos")
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_count_videos_by_creator_date(mock_pool, mock_connection):
     """Test count_videos_by_creator_date method."""
     mock_pool.acquire.return_value.__aenter__.return_value = mock_connection
@@ -51,7 +51,7 @@ async def test_count_videos_by_creator_date(mock_pool, mock_connection):
     assert mock_connection.fetchval.called
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_count_videos_by_views_threshold(mock_pool, mock_connection):
     """Test count_videos_by_views_threshold method."""
     mock_pool.acquire.return_value.__aenter__.return_value = mock_connection
@@ -66,7 +66,7 @@ async def test_count_videos_by_views_threshold(mock_pool, mock_connection):
     )
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_sum_delta_by_date(mock_pool, mock_connection):
     """Test sum_delta_by_date method."""
     mock_pool.acquire.return_value.__aenter__.return_value = mock_connection
@@ -78,7 +78,7 @@ async def test_sum_delta_by_date(mock_pool, mock_connection):
     assert mock_connection.fetchval.called
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_count_distinct_active_videos(mock_pool, mock_connection):
     """Test count_distinct_active_videos method."""
     mock_pool.acquire.return_value.__aenter__.return_value = mock_connection
@@ -93,7 +93,7 @@ async def test_count_distinct_active_videos(mock_pool, mock_connection):
     assert mock_connection.fetchval.called
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_repository_returns_zero_on_none(mock_pool, mock_connection):
     """Test that repository returns 0 when DB returns None."""
     mock_connection.fetchval = AsyncMock(return_value=None)
