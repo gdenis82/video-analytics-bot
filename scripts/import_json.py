@@ -61,11 +61,20 @@ def process_video(video: dict[str, Any]) -> tuple[dict, list[dict]]:
     Returns:
         Tuple of (video_record, snapshot_records)
     """
+    from datetime import datetime
+
+    # Parse video_created_at
+    video_created_at = video.get("video_created_at")
+    if isinstance(video_created_at, str):
+        # Handle ISO format with Z suffix
+        video_created_at = video_created_at.replace("Z", "+00:00")
+        video_created_at = datetime.fromisoformat(video_created_at)
+
     # Extract video data
     video_record = {
         "id": video.get("id"),
         "creator_id": video.get("creator_id"),
-        "video_created_at": video.get("video_created_at"),
+        "video_created_at": video_created_at,
         "views_count": video.get("views_count", 0),
         "likes_count": video.get("likes_count", 0),
         "comments_count": video.get("comments_count", 0),
@@ -78,6 +87,12 @@ def process_video(video: dict[str, Any]) -> tuple[dict, list[dict]]:
     snapshots_data = video.get("snapshots", [])
 
     for snapshot in snapshots_data:
+        # Parse created_at
+        snapshot_created_at = snapshot.get("created_at")
+        if isinstance(snapshot_created_at, str):
+            snapshot_created_at = snapshot_created_at.replace("Z", "+00:00")
+            snapshot_created_at = datetime.fromisoformat(snapshot_created_at)
+
         snapshot_record = {
             "id": snapshot.get("id"),
             "video_id": video_id,
@@ -89,7 +104,7 @@ def process_video(video: dict[str, Any]) -> tuple[dict, list[dict]]:
             "delta_likes_count": snapshot.get("delta_likes_count", 0),
             "delta_comments_count": snapshot.get("delta_comments_count", 0),
             "delta_reports_count": snapshot.get("delta_reports_count", 0),
-            "created_at": snapshot.get("created_at"),
+            "created_at": snapshot_created_at,
         }
         snapshots.append(snapshot_record)
 
@@ -181,8 +196,9 @@ async def main() -> int:
     args = parse_args()
 
     # Configure logging
+    import logging
     structlog.configure(
-        wrapper_class=structlog.make_filtering_bound_logger(structlog.INFO),
+        wrapper_class=structlog.make_filtering_bound_logger(logging.INFO),
         context_class=dict,
         logger_factory=structlog.PrintLoggerFactory(file=sys.stdout),
     )
