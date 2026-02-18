@@ -59,18 +59,23 @@ def upgrade() -> None:
     )
 
     # Create indexes for video_snapshots table
-    op.create_index('idx_snapshots_date', 'video_snapshots', [sa.text('DATE(created_at)')])
+    # Note: Can't use DATE() or CAST() in indexes as they are not IMMUTABLE
+    # Use created_at >= ts AND created_at < ts+1day in queries instead
     op.create_index('idx_snapshots_video', 'video_snapshots', ['video_id'])
+    op.create_index('idx_snapshots_created_at', 'video_snapshots', ['created_at'])
     op.create_index('idx_snapshots_video_date', 'video_snapshots', ['video_id', 'created_at'])
 
 
 def downgrade() -> None:
     op.drop_index('idx_snapshots_video_date', table_name='video_snapshots')
+    op.drop_index('idx_snapshots_created_at', table_name='video_snapshots')
     op.drop_index('idx_snapshots_video', table_name='video_snapshots')
-    op.drop_index('idx_snapshots_date', table_name='video_snapshots')
     op.drop_table('video_snapshots')
 
     op.drop_index('idx_videos_creator', table_name='videos')
     op.drop_index('idx_videos_views', table_name='videos')
     op.drop_index('idx_videos_creator_date', table_name='videos')
     op.drop_table('videos')
+    
+    # Clean up alembic version table
+    op.execute('DELETE FROM alembic_version')
