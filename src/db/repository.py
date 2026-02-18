@@ -38,29 +38,38 @@ class VideoRepository:
     async def count_videos_by_creator_date(
         self,
         creator_id: str,
-        date_from: date,
-        date_to: date,
+        date_from: Optional[date] = None,
+        date_to: Optional[date] = None,
     ) -> int:
         """
-        Count videos by creator within date range.
+        Count videos by creator within optional date range.
 
         Args:
             creator_id: Creator UUID
-            date_from: Start date (inclusive)
-            date_to: End date (inclusive)
+            date_from: Start date (inclusive, optional)
+            date_to: End date (inclusive, optional)
 
         Returns:
-            Video count for the creator in the date range
+            Video count for the creator (optionally filtered by date range)
         """
-        query = """
-            SELECT COUNT(*) FROM videos
-            WHERE creator_id = $1
-            AND video_created_at >= $2
-            AND video_created_at < $3 + INTERVAL '1 day'
-        """
-        sanitized_creator_id = sanitize_uuid(creator_id)
+        # Build query dynamically based on provided parameters
+        query_parts = ["SELECT COUNT(*) FROM videos WHERE creator_id = $1"]
+        params: list[Any] = [sanitize_uuid(creator_id)]
+        param_index = 2
+
+        if date_from:
+            query_parts.append(f"AND CAST(video_created_at AS DATE) >= ${param_index}")
+            params.append(date_from)
+            param_index += 1
+
+        if date_to:
+            query_parts.append(f"AND CAST(video_created_at AS DATE) <= ${param_index}")
+            params.append(date_to)
+            param_index += 1
+
+        query = " ".join(query_parts)
         async with self.pool.acquire() as conn:
-            result = await conn.fetchval(query, sanitized_creator_id, date_from, date_to)
+            result = await conn.fetchval(query, *params)
             return int(result) if result else 0
 
     async def count_videos_by_views_threshold(self, threshold: int) -> int:
@@ -78,63 +87,117 @@ class VideoRepository:
             result = await conn.fetchval(query, threshold)
             return int(result) if result else 0
 
-    async def sum_delta_by_date(self, target_date: date, metric: str = "views") -> int:
+    async def sum_delta_by_date(
+        self,
+        target_date: Optional[date] = None,
+        metric: str = "views",
+        date_from: Optional[date] = None,
+        date_to: Optional[date] = None,
+    ) -> int:
         """
-        Sum delta values for all videos on a specific date.
+        Sum delta values for all videos on a specific date or date range.
 
         Args:
-            target_date: Date to sum deltas for
+            target_date: Single date to sum deltas for (optional)
             metric: Metric type (views, likes, comments, reports)
+            date_from: Start of date range (optional, used if target_date is None)
+            date_to: End of date range (optional, used if target_date is None)
 
         Returns:
-            Sum of delta values for the metric on the date
+            Sum of delta values for the metric on the date(s)
         """
         if not validate_metric(metric):
             logger.warning("invalid_metric", metric=metric)
             metric = "views"
 
         _, delta_column = get_metric_columns(metric)
-        # Use date range instead of DATE() function for index compatibility
-        query = f"""
-            SELECT COALESCE(SUM({delta_column}), 0)
-            FROM video_snapshots
-            WHERE created_at >= $1::date
-            AND created_at < ($1::date + INTERVAL '1 day')
-        """
+        
+        # Build query dynamically based on whether date or date range is provided
+        if target_date:
+            # Single date query
+            query = f"""
+                SELECT COALESCE(SUM({delta_column}), 0)
+                FROM video_snapshots
+                WHERE CAST(created_at AS DATE) = $1
+            """
+            params = [target_date]
+        elif date_from and date_to:
+            # Date range query
+            query = f"""
+                SELECT COALESCE(SUM({delta_column}), 0)
+                FROM video_snapshots
+                WHERE CAST(created_at AS DATE) >= $1
+                AND CAST(created_at AS DATE) <= $2
+            """
+            params = [date_from, date_to]
+        else:
+            # No date filter - sum all time
+            query = f"""
+                SELECT COALESCE(SUM({delta_column}), 0)
+                FROM video_snapshots
+            """
+            params = []
+        
         async with self.pool.acquire() as conn:
-            result = await conn.fetchval(query, target_date)
+            result = await conn.fetchval(query, *params)
             return int(result) if result else 0
 
     async def count_distinct_active_videos(
         self,
-        target_date: date,
+        target_date: Optional[date] = None,
         metric: str = "views",
+        date_from: Optional[date] = None,
+        date_to: Optional[date] = None,
     ) -> int:
         """
-        Count distinct videos that had activity on a specific date.
+        Count distinct videos that had activity on a specific date or date range.
 
         Args:
-            target_date: Date to check activity for
+            target_date: Single date to check activity for (optional)
             metric: Metric type (views, likes, comments, reports)
+            date_from: Start of date range (optional, used if target_date is None)
+            date_to: End of date range (optional, used if target_date is None)
 
         Returns:
-            Count of distinct videos with activity
+            Count of distinct videos with activity (optionally filtered by date)
         """
         if not validate_metric(metric):
             logger.warning("invalid_metric", metric=metric)
             metric = "views"
 
         _, delta_column = get_metric_columns(metric)
-        # Use date range instead of DATE() function for index compatibility
-        query = f"""
-            SELECT COUNT(DISTINCT video_id)
-            FROM video_snapshots
-            WHERE created_at >= $1::date
-            AND created_at < ($1::date + INTERVAL '1 day')
-            AND {delta_column} > 0
-        """
+        
+        # Build query dynamically based on whether date or date range is provided
+        if target_date:
+            # Single date query
+            query = f"""
+                SELECT COUNT(DISTINCT video_id)
+                FROM video_snapshots
+                WHERE CAST(created_at AS DATE) = $1
+                AND {delta_column} > 0
+            """
+            params = [target_date]
+        elif date_from and date_to:
+            # Date range query
+            query = f"""
+                SELECT COUNT(DISTINCT video_id)
+                FROM video_snapshots
+                WHERE CAST(created_at AS DATE) >= $1
+                AND CAST(created_at AS DATE) <= $2
+                AND {delta_column} > 0
+            """
+            params = [date_from, date_to]
+        else:
+            # No date filter - count all distinct videos with any activity
+            query = f"""
+                SELECT COUNT(DISTINCT video_id)
+                FROM video_snapshots
+                WHERE {delta_column} > 0
+            """
+            params = []
+        
         async with self.pool.acquire() as conn:
-            result = await conn.fetchval(query, target_date)
+            result = await conn.fetchval(query, *params)
             return int(result) if result else 0
 
     async def execute_custom_query(
