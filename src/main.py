@@ -13,6 +13,8 @@ from src.db.repository import VideoRepository
 from src.nl_engine.llm_client import LLMClient
 
 # Configure structured logging
+import logging
+
 structlog.configure(
     processors=[
         structlog.contextvars.merge_contextvars,
@@ -22,7 +24,7 @@ structlog.configure(
         structlog.processors.JSONRenderer(),
     ],
     wrapper_class=structlog.make_filtering_bound_logger(
-        getattr(structlog, settings.log_level.upper(), structlog.INFO),
+        getattr(logging, settings.log_level.upper(), logging.INFO),
     ),
     context_class=dict,
     logger_factory=structlog.PrintLoggerFactory(file=sys.stdout),
