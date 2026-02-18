@@ -72,19 +72,38 @@ class VideoRepository:
             result = await conn.fetchval(query, *params)
             return int(result) if result else 0
 
-    async def count_videos_by_views_threshold(self, threshold: int) -> int:
+    async def count_videos_by_views_threshold(
+        self,
+        threshold: int,
+        target_date: Optional[date] = None,
+    ) -> int:
         """
-        Count videos with views greater than threshold.
+        Count videos with views greater than threshold (optionally on a specific date).
 
         Args:
             threshold: Minimum views count
+            target_date: Date to check views on (optional). 
+                       If provided, uses video_snapshots.views_count for that date.
+                       If not provided, uses videos.views_count (final stats).
 
         Returns:
             Video count with views > threshold
         """
-        query = "SELECT COUNT(*) FROM videos WHERE views_count > $1"
+        if target_date:
+            # Query snapshots for specific date
+            query = """
+                SELECT COUNT(*) FROM video_snapshots
+                WHERE CAST(created_at AS DATE) = $1
+                AND views_count > $2
+            """
+            params = [target_date, threshold]
+        else:
+            # Query final stats from videos table
+            query = "SELECT COUNT(*) FROM videos WHERE views_count > $1"
+            params = [threshold]
+        
         async with self.pool.acquire() as conn:
-            result = await conn.fetchval(query, threshold)
+            result = await conn.fetchval(query, *params)
             return int(result) if result else 0
 
     async def sum_delta_by_date(
