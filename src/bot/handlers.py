@@ -113,6 +113,8 @@ async def handle_llm_sql_mode(
     Raises:
         NLProcessingError: If SQL generation or execution fails
     """
+    from datetime import date
+
     # Generate SQL query using LLM
     sql_query = await generate_sql_query(query_text, llm_client)
 
@@ -123,11 +125,49 @@ async def handle_llm_sql_mode(
         explanation=sql_query.explanation[:100],
     )
 
+    # Convert string dates to date objects for asyncpg
+    converted_params = []
+    for param in sql_query.params:
+        if isinstance(param, str):
+            # Try to parse as date (YYYY-MM-DD format)
+            try:
+                if len(param) == 10 and param[4] == '-' and param[7] == '-':
+                    # Looks like a date string
+                    converted_params.append(date.fromisoformat(param))
+                else:
+                    converted_params.append(param)
+            except ValueError:
+                # Not a valid date, keep as string
+                converted_params.append(param)
+        else:
+            converted_params.append(param)
+
     # Execute generated SQL
-    result = await repository.execute_custom_query(
-        sql_query.sql,
-        *sql_query.params,
-    )
+    async with repository.pool.acquire() as conn:
+        try:
+            # Try to fetch single value first (for COUNT, SUM, AVG etc.)
+            result = await conn.fetchval(sql_query.sql, *converted_params)
+        except Exception as e:
+            logger.warning("fetchval_failed", error=str(e))
+            # If fetchval fails, try fetchrow (multiple columns)
+            try:
+                row = await conn.fetchrow(sql_query.sql, *converted_params)
+                if row:
+                    # Return first numeric value found
+                    for value in row.values():
+                        if isinstance(value, (int, float)) and not isinstance(value, bool):
+                            result = int(value) if isinstance(value, float) else value
+                            break
+                    else:
+                        result = 0
+                else:
+                    result = 0
+            except Exception as e2:
+                logger.error("sql_execution_error", error=str(e2))
+                raise NLProcessingError(
+                    f"Ошибка выполнения запроса: {str(e2)[:100]}",
+                    code="SQL_EXECUTION_ERROR",
+                )
 
     if result is None:
         result = 0
