@@ -62,6 +62,19 @@ class LLMClient:
                     timeout=self.timeout,
                 )
 
+                # Log token usage
+                if hasattr(response, 'usage') and response.usage:
+                    input_tokens = response.usage.prompt_tokens
+                    output_tokens = response.usage.completion_tokens
+                    total_tokens = response.usage.total_tokens
+                    logger.info(
+                        "llm_token_usage",
+                        input_tokens=input_tokens,
+                        output_tokens=output_tokens,
+                        total_tokens=total_tokens,
+                        model=self.model,
+                    )
+
                 content = response.choices[0].message.content
                 if not content:
                     raise NLProcessingError(
