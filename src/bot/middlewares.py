@@ -44,16 +44,21 @@ class RateLimitMiddleware(BaseMiddleware):
     """
     Simple rate limiting middleware.
 
-    Limits: 5 requests per minute per user, burst of 2
+    Rate limit: 0 = disabled (no limits)
     """
 
-    def __init__(self):
-        """Initialize rate limiter."""
-        # user_id -> list of request timestamps
+    def __init__(self, rate_limit: int = 0, window: timedelta = timedelta(minutes=1), burst: int = 0):
+        """Initialize rate limiter.
+
+        Args:
+            rate_limit: Max requests per window (0 = disabled)
+            window: Time window for rate limiting
+            burst: Max requests in 5 seconds (0 = disabled)
+        """
         self.requests: Dict[int, list[datetime]] = defaultdict(list)
-        self.rate_limit = 5  # requests per window
-        self.window = timedelta(minutes=1)
-        self.burst = 2  # max requests in 5 seconds
+        self.rate_limit = rate_limit
+        self.window = window
+        self.burst = burst
 
     async def __call__(
         self,
@@ -62,6 +67,10 @@ class RateLimitMiddleware(BaseMiddleware):
         data: Dict[str, Any],
     ) -> Any:
         """Check rate limit and call handler if allowed."""
+        # Rate limiting disabled
+        if self.rate_limit == 0 and self.burst == 0:
+            return await handler(event, data)
+
         user_id = event.from_user.id if event.from_user else 0
         now = datetime.now()
 
@@ -71,14 +80,15 @@ class RateLimitMiddleware(BaseMiddleware):
         ]
 
         # Check burst limit (requests in last 5 seconds)
-        recent = [ts for ts in self.requests[user_id] if now - ts < timedelta(seconds=5)]
-        if len(recent) >= self.burst:
-            logger.warning("rate_limit_burst", user_id=user_id)
-            await event.answer("Слишком быстро! Подождите немного.")
-            return None
+        if self.burst > 0:
+            recent = [ts for ts in self.requests[user_id] if now - ts < timedelta(seconds=5)]
+            if len(recent) >= self.burst:
+                logger.warning("rate_limit_burst", user_id=user_id)
+                await event.answer("Слишком быстро! Подождите немного.")
+                return None
 
         # Check rate limit
-        if len(self.requests[user_id]) >= self.rate_limit:
+        if self.rate_limit > 0 and len(self.requests[user_id]) >= self.rate_limit:
             logger.warning("rate_limit_exceeded", user_id=user_id)
             await event.answer(
                 "Слишком много запросов. Попробуйте через минуту.",
