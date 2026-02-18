@@ -15,7 +15,7 @@ def mock_llm_client():
     return client
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_count_videos_total(mock_llm_client):
     """Test: 'Сколько всего видео есть в системе?'"""
     mock_llm_client.extract_params = AsyncMock(return_value={
@@ -31,7 +31,7 @@ async def test_count_videos_total(mock_llm_client):
     assert result.confidence == 1.0
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_count_videos_by_creator_date(mock_llm_client):
     """Test: 'Сколько видео у креатора с id ... вышло с 1 ноября 2025 по 5 ноября 2025?'"""
     mock_llm_client.extract_params = AsyncMock(return_value={
@@ -56,7 +56,7 @@ async def test_count_videos_by_creator_date(mock_llm_client):
     assert result.date_to == date(2025, 11, 5)
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_count_videos_by_views(mock_llm_client):
     """Test: 'Сколько видео набрало больше 100 000 просмотров?'"""
     mock_llm_client.extract_params = AsyncMock(return_value={
@@ -74,7 +74,7 @@ async def test_count_videos_by_views(mock_llm_client):
     assert result.views_threshold == 100000
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_sum_delta_by_date(mock_llm_client):
     """Test: 'На сколько просмотров в сумме выросли все видео 28 ноября 2025?'"""
     mock_llm_client.extract_params = AsyncMock(return_value={
@@ -94,7 +94,7 @@ async def test_sum_delta_by_date(mock_llm_client):
     assert result.date == date(2025, 11, 28)
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_count_distinct_active(mock_llm_client):
     """Test: 'Сколько разных видео получали новые просмотры 27 ноября 2025?'"""
     mock_llm_client.extract_params = AsyncMock(return_value={
@@ -114,7 +114,7 @@ async def test_count_distinct_active(mock_llm_client):
     assert result.date == date(2025, 11, 27)
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_unknown_intent(mock_llm_client):
     """Test: Unknown query."""
     mock_llm_client.extract_params = AsyncMock(return_value={
@@ -129,7 +129,7 @@ async def test_unknown_intent(mock_llm_client):
     assert result.intent == "unknown"
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_no_llm_client():
     """Test: Error when LLM client not provided."""
     text = "Сколько всего видео?"
@@ -140,7 +140,7 @@ async def test_no_llm_client():
     assert exc_info.value.code == "LLM_NOT_AVAILABLE"
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_llm_error(mock_llm_client):
     """Test: LLM parsing error."""
     mock_llm_client.extract_params = AsyncMock(side_effect=Exception("LLM error"))
