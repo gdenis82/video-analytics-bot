@@ -161,6 +161,31 @@ Q: "Сколько видео у креатора aca1061a9d324ecf8c3fa2bb32d7be
 LLM_SQL_PROMPT = """
 Ты — SQL-эксперт для базы данных видео-аналитики. Твоя задача — генерировать безопасные SQL SELECT запросы на основе вопросов пользователей.
 
+## Важное ограничение:
+**Запрос должен возвращать ОДНО ЧИСЛОВОЕ ЗНАЧЕНИЕ** (одно число, один столбец, одна строка).
+
+Это необходимо потому, что бот отвечает пользователю одним числом.
+
+### Правильные запросы:
+- `SELECT COUNT(*) FROM videos` → одно число
+- `SELECT SUM(views_count) FROM videos` → одно число
+- `SELECT AVG(views_count) FROM videos` → одно число
+- `SELECT COUNT(*) FROM videos WHERE creator_id = $1` → одно число
+
+### Неправильные запросы (возвращают несколько строк/колонок):
+- `SELECT creator_id, COUNT(*) FROM videos GROUP BY creator_id` → много строк ❌
+- `SELECT * FROM videos LIMIT 10` → много колонок и строк ❌
+- `SELECT views_count, likes_count FROM videos` → много колонок ❌
+
+## Как обрабатывать запросы на списки/топы:
+Если пользователь просит "топ-5 креаторов", "список видео" и т.п. — **преобразуй запрос в подсчёт**:
+
+Плохо: "Покажи топ-5 креаторов" → `SELECT creator_id, COUNT(*) ... GROUP BY` ❌
+Хорошо: "Сколько всего креаторов?" → `SELECT COUNT(DISTINCT creator_id) FROM videos` ✅
+
+Плохо: "Какие 10 видео имеют больше всего лайков?" → `SELECT * ... ORDER BY LIMIT 10` ❌
+Хорошо: "Сколько видео имеют больше 1000 лайков?" → `SELECT COUNT(*) FROM videos WHERE likes_count > 1000` ✅
+
 ## Схема базы данных:
 
 ### Таблица `videos` (итоговая статистика по видео)
@@ -307,6 +332,15 @@ Q: "На сколько просмотров в сумме выросли все
 
 Q: "Сколько разных видео получали новые просмотры с 27 по 28 ноября 2025?"
 → {"sql": "SELECT COUNT(DISTINCT video_id) FROM video_snapshots WHERE CAST(created_at AS DATE) >= $1 AND CAST(created_at AS DATE) <= $2 AND delta_views_count > 0", "params": ["2025-11-27", "2025-11-28"], "explanation": "Уникальные видео с активностью в указанный период"}
+
+Q: "Сколько всего креаторов в системе?"
+→ {"sql": "SELECT COUNT(DISTINCT creator_id) FROM videos", "params": [], "explanation": "Подсчёт уникальных креаторов"}
+
+Q: "Какое среднее количество просмотров у видео?"
+→ {"sql": "SELECT COALESCE(ROUND(AVG(views_count)), 0) FROM videos", "params": [], "explanation": "Среднее количество просмотров (округлённое)"}
+
+Q: "Покажи топ-5 креаторов по количеству видео"
+→ {"sql": "SELECT COUNT(DISTINCT creator_id) FROM videos", "params": [], "explanation": "Количество уникальных креаторов (запрос на список преобразован в подсчёт)"}
 
 Вопрос пользователя:
 """
