@@ -10,7 +10,6 @@ from config.settings import Settings
 
 from src.db.pool import create_pool
 from src.db.repository import VideoRepository
-from src.nl_engine.parser import QueryParams
 
 
 @pytest.fixture
@@ -28,67 +27,35 @@ def mock_settings() -> Settings:
 
 @pytest.fixture
 def mock_llm_client() -> AsyncMock:
-    """Create mock LLM client."""
+    """Create mock LLM client for SQL generation."""
     client = AsyncMock()
     client.extract_params = AsyncMock(return_value={
-        "intent": "count_videos_total",
-        "params": {},
-        "confidence": 1.0,
+        "sql": "SELECT COUNT(*) FROM videos",
+        "params": [],
+        "explanation": "Total video count",
     })
     return client
 
 
 @pytest.fixture
-def sample_query_params() -> QueryParams:
-    """Sample query parameters for testing."""
-    return QueryParams(
-        intent="count_videos_total",
-        confidence=1.0,
-    )
+def mock_llm_client_with_params() -> AsyncMock:
+    """Create mock LLM client with parameterized SQL."""
+    client = AsyncMock()
+    client.extract_params = AsyncMock(return_value={
+        "sql": "SELECT COUNT(*) FROM videos WHERE creator_id = $1",
+        "params": ["aca1061a9d324ecf8c3fa2bb32d7be63"],
+        "explanation": "Count videos by creator",
+    })
+    return client
 
 
 @pytest.fixture
-def sample_creator_query() -> QueryParams:
-    """Sample creator date range query."""
-    from datetime import date
-    return QueryParams(
-        intent="count_videos_by_creator_date",
-        creator_id="aca1061a9d324ecf8c3fa2bb32d7be63",
-        date_from=date(2025, 11, 1),
-        date_to=date(2025, 11, 5),
-        confidence=0.9,
-    )
-
-
-@pytest.fixture
-def sample_views_threshold_query() -> QueryParams:
-    """Sample views threshold query."""
-    return QueryParams(
-        intent="count_videos_by_views",
-        views_threshold=100000,
-        confidence=0.92,
-    )
-
-
-@pytest.fixture
-def sample_sum_delta_query() -> QueryParams:
-    """Sample sum delta query."""
-    from datetime import date
-    return QueryParams(
-        intent="sum_delta_by_date",
-        date=date(2025, 11, 28),
-        metric="views",
-        confidence=0.88,
-    )
-
-
-@pytest.fixture
-def sample_distinct_active_query() -> QueryParams:
-    """Sample distinct active query."""
-    from datetime import date
-    return QueryParams(
-        intent="count_distinct_active",
-        date=date(2025, 11, 27),
-        metric="views",
-        confidence=0.88,
-    )
+def mock_llm_client_date_range() -> AsyncMock:
+    """Create mock LLM client with date range SQL."""
+    client = AsyncMock()
+    client.extract_params = AsyncMock(return_value={
+        "sql": "SELECT COUNT(DISTINCT video_id) FROM video_snapshots WHERE CAST(created_at AS DATE) >= $1 AND CAST(created_at AS DATE) <= $2 AND views_count > $3",
+        "params": ["2025-11-01", "2025-11-26", "100000"],
+        "explanation": "Videos with views > 100000 in date range",
+    })
+    return client
