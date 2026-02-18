@@ -3,6 +3,7 @@
 from datetime import date
 
 from aiogram import F, Router
+from aiogram.filters import Command, CommandStart
 from aiogram.types import Message
 import structlog
 
@@ -14,12 +15,73 @@ from src.nl_engine.llm_sql import generate_sql_query
 
 logger = structlog.get_logger()
 
+# Системные команды Telegram, которые нужно игнорировать
+SYSTEM_COMMANDS = {
+    "/start",
+    "/help",
+    "/settings",
+    "/privacy",
+    "/mybots",
+    "/botfather",
+    "/newbot",
+    "/token",
+    "/revoke",
+    "/setname",
+    "/setdescription",
+    "/setabouttext",
+    "/setuserpic",
+    "/deletebot",
+    "/inline",
+    "/setinline",
+    "/setinlinegeo",
+    "/setjoingroups",
+    "/setcommands",
+    "/deletecommands",
+}
+
 
 def create_router() -> Router:
     """Create and configure message router."""
     router = Router()
-    router.message.register(handle_message, F.text)
+    
+    # Обработчики системных команд (отвечаем приветствием)
+    router.message.register(handle_start, CommandStart())
+    router.message.register(handle_help, Command("help"))
+    
+    # Обработчик текстовых сообщений (игнорирует команды)
+    router.message.register(
+        handle_message,
+        F.text,
+        ~F.text.startswith("/"),  # Игнорируем все команды
+    )
+    
     return router
+
+
+async def handle_start(message: Message) -> None:
+    """Handle /start command."""
+    await message.answer(
+        "👋 Привет! Я Video Analytics Bot.\n\n"
+        "Задавайте мне вопросы о статистике видео, например:\n"
+        "• Сколько всего видео есть в системе?\n"
+        "• Сколько видео набрало больше 100000 просмотров?\n"
+        "• На сколько просмотров выросли видео 28 ноября 2025?\n"
+        "• Сколько видео у креатора с id ... вышло с 1 по 5 ноября?\n\n"
+        "Я отвечу одним числом."
+    )
+
+
+async def handle_help(message: Message) -> None:
+    """Handle /help command."""
+    await message.answer(
+        "🤖 Video Analytics Bot — аналитика видео по запросам на естественном языке.\n\n"
+        "Примеры запросов:\n"
+        "• Сколько всего видео?\n"
+        "• Сколько видео набрало > 100000 просмотров?\n"
+        "• На сколько просмотров выросли видео 28 ноября?\n"
+        "• Сколько видео у креатора ... за период?\n\n"
+        "Все запросы обрабатываются через AI — задавайте вопросы своими словами!"
+    )
 
 
 async def handle_message(
@@ -106,10 +168,21 @@ async def handle_llm_sql_mode(
                     # Looks like a date string
                     converted_params.append(date.fromisoformat(param))
                 else:
-                    converted_params.append(param)
+                    # Try to parse as number (LLM may return numbers as strings)
+                    try:
+                        if '.' in param:
+                            converted_params.append(float(param))
+                        else:
+                            converted_params.append(int(param))
+                    except ValueError:
+                        # Keep as string (e.g., UUID)
+                        converted_params.append(param)
             except ValueError:
                 # Not a valid date, keep as string
                 converted_params.append(param)
+        elif isinstance(param, float):
+            # LLM sometimes returns floats for integers
+            converted_params.append(int(param) if param.is_integer() else param)
         else:
             converted_params.append(param)
 
