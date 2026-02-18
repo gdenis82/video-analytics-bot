@@ -94,10 +94,12 @@ class VideoRepository:
             metric = "views"
 
         _, delta_column = get_metric_columns(metric)
+        # Use date range instead of DATE() function for index compatibility
         query = f"""
             SELECT COALESCE(SUM({delta_column}), 0)
             FROM video_snapshots
-            WHERE DATE(created_at) = $1
+            WHERE created_at >= $1::date
+            AND created_at < ($1::date + INTERVAL '1 day')
         """
         async with self.pool.acquire() as conn:
             result = await conn.fetchval(query, target_date)
@@ -123,10 +125,12 @@ class VideoRepository:
             metric = "views"
 
         _, delta_column = get_metric_columns(metric)
+        # Use date range instead of DATE() function for index compatibility
         query = f"""
             SELECT COUNT(DISTINCT video_id)
             FROM video_snapshots
-            WHERE DATE(created_at) = $1
+            WHERE created_at >= $1::date
+            AND created_at < ($1::date + INTERVAL '1 day')
             AND {delta_column} > 0
         """
         async with self.pool.acquire() as conn:
