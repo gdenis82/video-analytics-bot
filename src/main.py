@@ -45,14 +45,13 @@ async def main() -> None:
     pool = await create_pool(settings)
     repository = VideoRepository(pool)
 
-    # Create LLM client if configured
+    # Create LLM client (required for NL parsing)
     llm_client: LLMClient | None = None
     if settings.is_llm_configured:
-        try:
-            llm_client = LLMClient(settings)
-            logger.info("llm_client_initialized")
-        except Exception as e:
-            logger.warning("llm_client_init_failed", error=str(e))
+        llm_client = LLMClient(settings)
+        logger.info("llm_client_initialized")
+    else:
+        logger.warning("llm_not_configured", message="LLM API key not set. Bot will not work.")
 
     # Create router and register handlers
     router = create_router()
