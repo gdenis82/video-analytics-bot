@@ -16,6 +16,15 @@ services:
       timeout: 5s
       retries: 5
 
+  adminer:
+    container_name: video_analytics_adminer
+    image: adminer
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    ports:
+      - "8089:8080"
+
   bot:
     build:
       context: .
