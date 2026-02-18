@@ -1,4 +1,4 @@
-"""Natural Language parser using LLM only."""
+"""Natural Language parser using LLM."""
 
 from dataclasses import dataclass
 from datetime import date
