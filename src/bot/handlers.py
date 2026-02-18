@@ -1,5 +1,7 @@
 """Telegram bot message handlers."""
 
+from datetime import date
+
 from aiogram import F, Router
 from aiogram.types import Message
 import structlog
@@ -9,12 +11,8 @@ from src.core.exceptions import BotError, NLProcessingError
 from src.db.repository import VideoRepository
 from src.nl_engine.llm_client import LLMClient
 from src.nl_engine.llm_sql import generate_sql_query
-from src.nl_engine.parser import parse_query
 
 logger = structlog.get_logger()
-
-# Префикс для активации LLM SQL режима
-LLM_SQL_PREFIX = "--llm-sql"
 
 
 def create_router() -> Router:
@@ -33,11 +31,13 @@ async def handle_message(
     """
     Handle incoming text message.
 
+    All queries are processed via LLM SQL generation.
+
     Args:
         message: Telegram message
         settings: Application settings
         repository: Database repository
-        llm_client: LLM client for parsing
+        llm_client: LLM client for SQL generation
     """
     text = message.text or ""
     log = logger.bind(
@@ -46,14 +46,8 @@ async def handle_message(
     )
 
     try:
-        # Check if LLM SQL mode is requested
-        if text.strip().startswith(LLM_SQL_PREFIX):
-            # LLM SQL mode - generate and execute SQL
-            query_text = text[len(LLM_SQL_PREFIX):].strip()
-            result = await handle_llm_sql_mode(query_text, llm_client, repository)
-        else:
-            # Standard mode - parse intent and execute
-            result = await handle_standard_mode(text, llm_client, repository)
+        # Generate and execute SQL query via LLM
+        result = await handle_llm_sql_mode(text, llm_client, repository)
 
         # Send response (single number)
         response = str(result)
@@ -73,27 +67,6 @@ async def handle_message(
         await message.answer("Произошла ошибка. Мы уже работаем над этим.")
 
 
-async def handle_standard_mode(
-    text: str,
-    llm_client: LLMClient,
-    repository: VideoRepository,
-) -> int:
-    """
-    Handle standard mode (intent-based parsing).
-
-    Args:
-        text: User's question
-        llm_client: LLM client
-        repository: Database repository
-
-    Returns:
-        Query result as integer
-    """
-    params = await parse_query(text, llm_client)
-    logger.info("query_parsed", intent=params.intent, confidence=params.confidence)
-    return await execute_intent(params, repository)
-
-
 async def handle_llm_sql_mode(
     query_text: str,
     llm_client: LLMClient,
@@ -103,7 +76,7 @@ async def handle_llm_sql_mode(
     Handle LLM SQL mode (direct SQL generation).
 
     Args:
-        query_text: User's question (without prefix)
+        query_text: User's question
         llm_client: LLM client
         repository: Database repository
 
@@ -113,8 +86,6 @@ async def handle_llm_sql_mode(
     Raises:
         NLProcessingError: If SQL generation or execution fails
     """
-    from datetime import date
-
     # Generate SQL query using LLM
     sql_query = await generate_sql_query(query_text, llm_client)
 
@@ -173,74 +144,3 @@ async def handle_llm_sql_mode(
         result = 0
 
     return int(result)
-
-
-async def execute_intent(params, repository: VideoRepository) -> int:
-    """
-    Execute database query based on parsed intent.
-
-    Args:
-        params: Parsed query parameters
-        repository: Database repository
-
-    Returns:
-        Query result as integer
-
-    Raises:
-        NLProcessingError: If required parameters are missing
-    """
-    intent = params.intent
-
-    if intent == "count_videos_total":
-        return await repository.count_all_videos()
-
-    elif intent == "count_videos_by_creator_date":
-        if not params.creator_id:
-            raise NLProcessingError(
-                "Missing required creator_id for count_videos_by_creator_date",
-                code="NL_MISSING_PARAMS",
-            )
-        # date_from и date_to опциональны — если не указаны, считаем без фильтра по дате
-        return await repository.count_videos_by_creator_date(
-            params.creator_id,
-            params.date_from,
-            params.date_to,
-        )
-
-    elif intent == "count_videos_by_views":
-        if params.views_threshold is None:
-            raise NLProcessingError(
-                "Missing views_threshold for count_videos_by_views",
-                code="NL_MISSING_PARAMS",
-            )
-        # date опционален, может быть запрошен период через date_from/date_to
-        return await repository.count_videos_by_views_threshold(
-            params.views_threshold,
-            params.date,
-            params.date_from,
-            params.date_to,
-        )
-
-    elif intent == "sum_delta_by_date":
-        # date опционален, может быть запрошен период через date_from/date_to
-        return await repository.sum_delta_by_date(
-            params.date,
-            params.metric,
-            params.date_from,
-            params.date_to,
-        )
-
-    elif intent == "count_distinct_active":
-        # date опционален, может быть запрошен период через date_from/date_to
-        return await repository.count_distinct_active_videos(
-            params.date,
-            params.metric,
-            params.date_from,
-            params.date_to,
-        )
-
-    else:
-        raise NLProcessingError(
-            f"Unknown intent: {intent}",
-            code="NL_UNKNOWN_INTENT",
-        )
