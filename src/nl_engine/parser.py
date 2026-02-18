@@ -61,6 +61,18 @@ async def parse_query(
         # Call LLM to extract parameters
         llm_result = await llm_client.extract_params(text)
 
+        logger.info("llm_raw_result", result_type=type(llm_result).__name__, result=str(llm_result)[:500])
+
+        # Handle case where LLM returns a string instead of dict
+        if isinstance(llm_result, str):
+            import json
+            try:
+                llm_result = json.loads(llm_result)
+                logger.info("llm_parsed_string", result=llm_result)
+            except json.JSONDecodeError as je:
+                logger.error("llm_string_parse_error", error=str(je), content=llm_result[:200])
+                raise
+
         intent = llm_result.get("intent", "unknown")
         params = llm_result.get("params", {})
         confidence = llm_result.get("confidence", 0.5)
