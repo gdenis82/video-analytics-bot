@@ -92,6 +92,45 @@ CREATE INDEX idx_snapshots_video_date ON video_snapshots(video_id, created_at);
 }
 ```
 
+### 3. Фильтрация по времени (критично важно!):
+
+#### Часы — использовать диапазон, а не EXTRACT(HOUR):
+
+**НЕПРАВИЛЬНО** (включает 15:00-15:59, а не до 15:00:00):**
+```sql
+EXTRACT(HOUR FROM created_at) >= 10 AND EXTRACT(HOUR FROM created_at) <= 15
+```
+
+**ПРАВИЛЬНО** (используй диапазон timestamp):
+```sql
+created_at >= '2025-11-28 10:00:00' AND created_at < '2025-11-28 16:00:00'
+```
+
+Или с параметрами:
+```sql
+created_at >= $1 AND created_at < $2
+-- params: ['2025-11-28 10:00:00', '2025-11-28 16:00:00']
+```
+
+**Почему:** 
+- "с 10:00 до 15:00" означает [10:00:00, 15:00:00) — включая 10:00, но НЕ включая 15:00
+- `EXTRACT(HOUR) <= 15` включает весь час 15:00-15:59, что завышает результат
+- Используй `>= start_time AND < end_time` для точной фильтрации
+
+#### Даты — использовать диапазон:
+
+**ПРАВИЛЬНО для дат:**
+```sql
+CAST(created_at AS DATE) >= $1 AND CAST(created_at AS DATE) <= $2
+-- params: ['2025-11-01', '2025-11-26']
+```
+
+Или для одного дня:
+```sql
+created_at >= $1 AND created_at < $1 + INTERVAL '1 day'
+-- params: ['2025-11-28']
+```
+
 ### 3. Типовые паттерны запросов:
 
 #### 3.1. Общее количество видео:
@@ -184,6 +223,12 @@ Q: "Какое среднее количество просмотров у ви�
 
 Q: "Покажи топ-5 креаторов по количеству видео"
 → {"sql": "SELECT COUNT(DISTINCT creator_id) FROM videos", "params": [], "explanation": "Количество уникальных креаторов (запрос на список преобразован в подсчёт)"}
+
+Q: "На сколько просмотров суммарно выросли все видео креатора с id cd87be38b50b4fdd8342bb3c383f3c7d в промежутке с 10:00 до 15:00 28 ноября 2025?"
+→ {"sql": "SELECT COALESCE(SUM(delta_views_count), 0) FROM video_snapshots WHERE video_id IN (SELECT id FROM videos WHERE creator_id = $1) AND created_at >= $2 AND created_at < $3", "params": ["cd87be38b50b4fdd8342bb3c383f3c7d", "2025-11-28 10:00:00", "2025-11-28 15:00:00"], "explanation": "Суммарный прирост просмотров видео креатора за временной интервал [10:00, 15:00)"}
+
+Q: "Сколько видео набрало больше 1000 просмотров между 14:00 и 18:00 1 декабря 2025?"
+→ {"sql": "SELECT COUNT(DISTINCT video_id) FROM video_snapshots WHERE views_count > $1 AND created_at >= $2 AND created_at < $3", "params": [1000, "2025-12-01 14:00:00", "2025-12-01 18:00:00"], "explanation": "Уникальные видео с просмотрами > 1000 за временной интервал [14:00, 18:00)"}
 
 Вопрос пользователя:
 """
