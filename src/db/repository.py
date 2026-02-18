@@ -76,18 +76,23 @@ class VideoRepository:
         self,
         threshold: int,
         target_date: Optional[date] = None,
+        date_from: Optional[date] = None,
+        date_to: Optional[date] = None,
     ) -> int:
         """
-        Count videos with views greater than threshold (optionally on a specific date).
+        Count videos with views greater than threshold.
 
         Args:
             threshold: Minimum views count
-            target_date: Date to check views on (optional). 
-                       If provided, uses video_snapshots.views_count for that date.
-                       If not provided, uses videos.views_count (final stats).
+            target_date: Single date to check views on (optional)
+            date_from: Start of date range (optional)
+            date_to: End of date range (optional)
 
         Returns:
-            Video count with views > threshold
+            Video count with views > threshold:
+            - On specific date: from video_snapshots on that date
+            - On date range: from video_snapshots (videos that exceeded threshold at least one day)
+            - No date: from videos table (final stats)
         """
         if target_date:
             # Query snapshots for specific date
@@ -97,6 +102,16 @@ class VideoRepository:
                 AND views_count > $2
             """
             params = [target_date, threshold]
+        elif date_from and date_to:
+            # Query snapshots for date range - count distinct videos that exceeded threshold
+            # at least one day in the period
+            query = """
+                SELECT COUNT(DISTINCT video_id) FROM video_snapshots
+                WHERE CAST(created_at AS DATE) >= $1
+                AND CAST(created_at AS DATE) <= $2
+                AND views_count > $3
+            """
+            params = [date_from, date_to, threshold]
         else:
             # Query final stats from videos table
             query = "SELECT COUNT(*) FROM videos WHERE views_count > $1"
