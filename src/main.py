@@ -58,7 +58,7 @@ async def main() -> None:
 
     # Add middlewares
     router.message.middleware(LoggingMiddleware())
-    router.message.middleware(RateLimitMiddleware())
+    router.message.middleware(RateLimitMiddleware(rate_limit=0, burst=0))  # Rate limiting disabled
 
     # Register router with dispatcher
     dp.include_router(router)
