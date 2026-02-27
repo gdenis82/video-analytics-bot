@@ -74,12 +74,10 @@ python -m src.main
 
 ## 🏗 Архитектура
 
-```
-┌─────────────────┐     ┌──────────────────┐     ┌─────────────────┐
-│   Telegram      │────▶│   Bot (aiogram)  │────▶│   PostgreSQL    │
-│   Client        │◀────│   + NL Engine    │◀────│   (videos,      │
-└─────────────────┘     └──────────────────┘     │    snapshots)   │
-                                                  └─────────────────┘
+```mermaid
+flowchart LR
+    A[Telegram Client] <--> B[Bot + NL Engine]
+    B <--> C[PostgreSQL]
 ```
 
 ### Ключевые решения
